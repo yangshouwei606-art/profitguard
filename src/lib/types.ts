@@ -9,6 +9,8 @@ export interface TokenRef {
   address?: string;
   /** Top DEX pool address on Solana, when known (for OHLCV). */
   poolAddress?: string;
+  /** CoinGecko coin id, when known (core API prices/history). */
+  coinId?: string;
 }
 
 export interface Position {
@@ -17,6 +19,7 @@ export interface Position {
   name: string;
   address?: string;
   poolAddress?: string;
+  coinId?: string;
   entryPrice: number;
   /** USD put in at open. */
   sizeUsd: number;

@@ -38,7 +38,7 @@ async function rpc(method: string, params: unknown[]): Promise<any> {
 
 export async function connectWalletReadOnly(): Promise<WalletState> {
   const p = provider();
-  if (!p) throw new Error('No Solana wallet found. Install Phantom, or keep using paper mode.');
+  if (!p) throw new Error('未找到 Solana 钱包。请安装 Phantom，或继续使用模拟盘。');
   const { publicKey } = await p.connect();
   const address = publicKey.toString();
 

@@ -27,11 +27,32 @@ reskinned template.
   to `pro-api.coingecko.com` verified with an invalid key (upstream 401),
   proving the request path and header wiring. Key is read from `.env` only,
   never bundled, `.env` gitignored.
+- **Live Analyst mode verified 2026-12-12** (key arrived by email, stored only
+  in `.env`, mode 600): `/ping`, `/search`, `/simple/price`, `/coins/markets`,
+  `/coins/{id}/market_chart`, `/coins/{id}/ohlc`,
+  `/coins/solana/contract/{address}` all return real data in <1s
+  (SOL $56.19, WIF $0.115, BONK $0.00000187, POPCAT $0.0250 at check time).
+  Onchain endpoints are correct per docs but were extremely slow from this VM
+  via curl (>20s timeouts, one 58s empty `token_price`); in the browser they
+  did respond: pool search returned real Solana pools and the safety check
+  BLOCKED XYZHub (reserve ~$3.3k, GT 46, top-10 holders 67.4%). Adapter
+  therefore tries onchain with a 5s timeout and falls back to core API.
+  Seed paper positions rebase proportionally on first live price (logged),
+  so the paper story starts from today's real prices.
+  Real WIF 180-day backtest: rules +22.0% vs buy-and-hold -30.4%.
+- **UI update 2026-12-12**: Chinese-first labels (English subtitles),
+  drag-to-reorder dashboard panels (pointer events, mouse+touch, keyboard
+  arrows, persisted order, reset button), collapsible panels (persisted,
+  secondary panels collapsed by default), responsive single-column stacking
+  at 390px with no horizontal overflow (asserted in verify script),
+  simplified density. Screenshots recaptured in live mode.
 
 ## Data modes and fallbacks
 
-1. **live** — Analyst key via local proxy (`npm run proxy` + `npm run dev`).
-   Not yet exercised with the real key (still being emailed to the user).
+1. **live** — Analyst key via local proxy (`npm run proxy` + `npm run dev`,
+   or `npm run preview` on localhost). Verified with the real key 2026-12-12
+   (see above). Core API is the reliable path; onchain is enrichment with a
+   short timeout.
 2. **public** — CoinGecko public onchain API (GeckoTerminal), no key. Code
    path written against the documented response shapes, but NOT verified from
    this VM: outbound fetch to api.geckoterminal.com failed here
@@ -41,9 +62,9 @@ reskinned template.
 3. **sample** — deterministic simulated tokens/history, badged everywhere,
    with a banner. Fully verified end-to-end.
 
-Seed token mint addresses (BONK/WIF/POPCAT/wrapped SOL) are the well-known
-mainnet mints from memory; if any is wrong, live price fetch for that seed
-fails soft (keeps last price) and search returns the correct address.
+Seed token mint addresses (BONK/WIF/POPCAT/wrapped SOL) were verified live
+via `/coins/solana/contract/{address}` on 2026-12-12; coin ids are
+bonk / dogwifcoin / popcat / wrapped-solana.
 
 ## Known limitations
 
@@ -59,9 +80,7 @@ fails soft (keeps last price) and search returns the correct address.
 
 ## Remaining before submission (deadline 2026-12-15 23:59 UTC)
 
-1. CoinGecko key arrival → put in `.env`, run proxy + dev, verify live mode
-   (search, prices, OHLCV, safety) against real Analyst endpoints; fix any
-   response-shape mismatches.
+1. ~~CoinGecko key arrival → verify live mode~~ DONE 2026-12-12.
 2. Deploy static demo (any static host; sample/public mode needs no key) and
    get the public URL.
 3. Push to a public GitHub repo (needs the user's GitHub login — `gh` is not

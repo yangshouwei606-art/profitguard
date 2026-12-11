@@ -15,8 +15,15 @@ const shot = (name) => new URL(`../docs/${name}`, import.meta.url).pathname;
 const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const errors = [];
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('console', (m) => {
+  if (m.type() !== 'error') return;
+  // Handled 404s (e.g. contract lookup for an unlisted token) are logged
+  // via the response handler below and are not app failures.
+  if (/status of 404/.test(m.text())) return;
+  errors.push(m.text());
+});
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+page.on('response', (r) => { if (r.status() >= 400) console.log(`       HTTP ${r.status()} ${new URL(r.url()).pathname}`); });
 
 const step = async (name, fn) => {
   try { await fn(); console.log(`  ok  ${name}`); }
@@ -24,17 +31,49 @@ const step = async (name, fn) => {
 };
 
 await page.goto(BASE, { waitUntil: 'networkidle', timeout: 30000 });
-await page.waitForTimeout(2500); // mode detect + opening patrol
+await page.waitForTimeout(4000); // mode detect + opening patrol (live prices)
+
+// Full-page shots: hide the fixed dock so it does not float over content.
+const shotPage = async (name) => {
+  await page.evaluate(() => {
+    const dock = document.querySelector('.dock');
+    if (dock) dock.style.display = 'none';
+  });
+  await page.screenshot({ path: shot(name), fullPage: true });
+  await page.evaluate(() => {
+    const dock = document.querySelector('.dock');
+    if (dock) dock.style.display = '';
+  });
+};
+
+const assertNoHorizontalOverflow = async (label) => {
+  const sizes = await page.evaluate(() => ({
+    innerWidth: window.innerWidth,
+    documentWidth: document.documentElement.scrollWidth,
+    bodyWidth: document.body.scrollWidth,
+  }));
+  if (sizes.documentWidth > sizes.innerWidth + 1 || sizes.bodyWidth > sizes.innerWidth + 1) {
+    throw new Error(`${label} horizontal overflow: ${JSON.stringify(sizes)}`);
+  }
+};
 
 await step('dashboard renders positions + tiles', async () => {
-  await page.getByText('LOCKED PROFIT').waitFor();
+  await page.getByText('已锁定利润').first().waitFor();
   await page.getByText('BONK', { exact: false }).first().waitFor();
-  await page.getByText('RISK RINGS').waitFor();
+  await page.getByText('风险圆环').waitFor();
+  await assertNoHorizontalOverflow('desktop dashboard');
 });
-await page.screenshot({ path: shot('screenshot-dashboard.png'), fullPage: true });
+await shotPage('screenshot-dashboard.png');
 
-await step('stress test fires exit rules (sample mode)', async () => {
-  const btn = page.getByRole('button', { name: /Stress test/ });
+await step('data mode badge', async () => {
+  const body = await page.textContent('body');
+  const mode = /实时数据/.test(body) ? 'live' : /公开数据/.test(body) ? 'public' : 'sample';
+  console.log(`       mode=${mode}`);
+  if (process.env.PG_EXPECT_LIVE && mode !== 'live') throw new Error(`expected live mode, got ${mode}`);
+});
+
+await step('stress test fires exit rules', async () => {
+  const btn = page.getByRole('button', { name: /压力测试/ });
   if (await btn.count()) {
     await btn.click();
     await page.waitForTimeout(1200);
@@ -42,52 +81,116 @@ await step('stress test fires exit rules (sample mode)', async () => {
 });
 
 await step('add-position search + safety block (XYZ)', async () => {
-  await page.getByPlaceholder(/BONK or mint/).fill('XYZ');
-  await page.getByRole('button', { name: 'Search pools' }).click();
-  await page.waitForTimeout(1500);
+  await page.getByPlaceholder(/BONK 或合约地址/).fill('XYZ');
+  await page.getByRole('button', { name: '搜索流动性池' }).click();
   const row = page.locator('.search-results button').first();
+  await row.waitFor({ timeout: 25000 }); // onchain attempt may time out to core
   await row.click();
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(
+    () => /已拦截|需要谨慎|已通过/.test(document.body.textContent || ''),
+    null,
+    { timeout: 25000 },
+  );
   const body = await page.textContent('body');
-  if (!/BLOCKED|CAUTION|OK/.test(body)) throw new Error('no safety verdict shown');
+  if (!/已拦截|需要谨慎|已通过/.test(body)) throw new Error('no safety verdict shown');
 });
-await page.screenshot({ path: shot('screenshot-safety.png'), fullPage: true });
+await shotPage('screenshot-safety.png');
 
 await step('backtester runs and charts', async () => {
-  await page.locator('.dock button', { hasText: 'Backtest' }).click();
-  await page.getByRole('button', { name: 'Run backtest' }).click();
-  await page.waitForTimeout(2500);
-  await page.getByText('RULES FINAL').waitFor();
-  await page.getByText(/Assumptions shown/).waitFor();
+  await page.locator('.dock button', { hasText: '回测器' }).click();
+  await page.getByRole('button', { name: '开始回测' }).click();
+  await page.waitForTimeout(4000);
+  await page.getByText('规则策略最终值').waitFor();
+  await page.getByText(/结果已包含以下假设/).waitFor();
+  await assertNoHorizontalOverflow('desktop backtest');
 });
-await page.screenshot({ path: shot('screenshot-backtest.png'), fullPage: true });
+await shotPage('screenshot-backtest.png');
 
 await step('rules view saves', async () => {
-  await page.locator('.dock button', { hasText: 'Rules' }).click();
-  await page.getByRole('button', { name: 'Save rules' }).click();
+  await page.locator('.dock button', { hasText: '规则引擎' }).click();
+  await page.getByRole('button', { name: '保存规则' }).click();
   await page.waitForTimeout(400);
 });
 
 await step('decision log has entries + export button', async () => {
-  await page.locator('.dock button', { hasText: 'Log' }).click();
-  await page.getByRole('button', { name: 'Export JSONL' }).waitFor();
+  await page.locator('.dock button', { hasText: '决策日志' }).click();
+  await page.getByRole('button', { name: '导出 JSONL' }).waitFor();
   const body = await page.textContent('body');
-  if (!/Patrol complete/.test(body)) throw new Error('no patrol entries in log');
+  if (!/巡检完成/.test(body)) throw new Error('no patrol entries in log');
 });
-await page.screenshot({ path: shot('screenshot-log.png'), fullPage: true });
+await shotPage('screenshot-log.png');
 
 await step('alerts view renders', async () => {
-  await page.locator('.dock button', { hasText: 'Alerts' }).click();
-  await page.getByText(/Patrol & alerts/).waitFor();
+  await page.locator('.dock button', { hasText: '警报推送' }).click();
+  await page.getByText(/定时巡检与警报推送/).first().waitFor();
 });
 
-await step('mobile layout renders', async () => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.dock button', { hasText: 'Positions' }).click();
-  await page.waitForTimeout(800);
-  await page.getByText('LOCKED PROFIT').waitFor();
+await step('drag reorder persists and reset restores layout', async () => {
+  await page.locator('.dock button', { hasText: '仓位看板' }).click();
+  await page.waitForTimeout(500);
+  const before = await page.locator('[data-draggable-panel="true"]').evaluateAll((els) =>
+    els.map((el) => el.dataset.layoutId),
+  );
+  const handle = page.locator('[data-layout-id="floating"] .drag-handle');
+  const target = page.locator('[data-layout-id="locked"]');
+  const handleBox = await handle.boundingBox();
+  const targetBox = await target.boundingBox();
+  if (!handleBox || !targetBox) throw new Error('drag handle or target not visible');
+  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(targetBox.x + 24, targetBox.y + 24, { steps: 18 });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  const after = await page.locator('[data-draggable-panel="true"]').evaluateAll((els) =>
+    els.map((el) => el.dataset.layoutId),
+  );
+  if (JSON.stringify(before) === JSON.stringify(after)) {
+    throw new Error(`panel order did not change: ${before} -> ${after}`);
+  }
+  await page.reload({ waitUntil: 'networkidle', timeout: 30000 });
+  await page.waitForTimeout(1800);
+  const persisted = await page.locator('[data-draggable-panel="true"]').evaluateAll((els) =>
+    els.map((el) => el.dataset.layoutId),
+  );
+  if (JSON.stringify(persisted) !== JSON.stringify(after)) {
+    throw new Error(`panel order did not persist: ${after} -> ${persisted}`);
+  }
+  await page.getByRole('button', { name: /重置布局/ }).click();
+  await page.waitForTimeout(400);
+  const reset = await page.locator('[data-draggable-panel="true"]').evaluateAll((els) =>
+    els.map((el) => el.dataset.layoutId),
+  );
+  if (JSON.stringify(reset) !== JSON.stringify(before)) {
+    throw new Error(`reset did not restore order: ${reset} vs ${before}`);
+  }
 });
-await page.screenshot({ path: shot('screenshot-mobile.png'), fullPage: true });
+
+await step('mobile layout stacks vertically without overflow', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.dock button', { hasText: '仓位看板' }).click();
+  await page.waitForTimeout(800);
+  await page.getByText('已锁定利润').first().waitFor();
+  await assertNoHorizontalOverflow('mobile dashboard');
+  const panelWidths = await page.locator('[data-draggable-panel="true"]').evaluateAll((els) =>
+    els.map((el) => Math.round(el.getBoundingClientRect().width)),
+  );
+  if (panelWidths.some((width) => width > 390)) {
+    throw new Error(`mobile panel wider than viewport: ${panelWidths}`);
+  }
+});
+await shotPage('screenshot-mobile.png');
+
+await step('collapsed panel state renders and persists', async () => {
+  await page.locator('[data-layout-id="positions"] .collapse-button').click();
+  await page.waitForTimeout(400);
+  const collapsed = await page.locator('[data-layout-id="positions"]').evaluate((el) =>
+    el.classList.contains('is-collapsed'),
+  );
+  if (!collapsed) throw new Error('positions panel did not collapse');
+  await assertNoHorizontalOverflow('mobile collapsed dashboard');
+});
+await shotPage('screenshot-collapsed.png');
+await page.getByRole('button', { name: /重置布局/ }).click();
 
 await browser.close();
 console.log(errors.length ? `\nConsole/page errors (${errors.length}):\n- ${errors.join('\n- ')}` : '\nNo console/page errors.');

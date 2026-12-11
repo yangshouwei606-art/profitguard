@@ -23,8 +23,8 @@ requests a wallet signature or transaction.
    single-position and total-exposure caps. All thresholds configurable;
    evaluation order is stop → TP2 → pullback → TP1, and the pullback exit only
    arms after price has been +20% above entry.
-3. **Backtester 回测器** — the same rules vs buy-and-hold on historical daily
-   OHLCV from CoinGecko onchain pools, with fee and slippage assumptions shown
+3. **Backtester 回测器** — the same rules vs buy-and-hold on real historical
+   daily prices from CoinGecko, with fee and slippage assumptions shown
    next to the results, a trade-by-trade table, and max-drawdown comparison.
    Buy-and-hold pays the same exit cost, so the comparison is fair.
 4. **Token safety check 安全检查** — before any position is added: liquidity
@@ -39,6 +39,11 @@ requests a wallet signature or transaction.
 
 Plus **read-only wallet connect**: Phantom via `window.solana`, showing address,
 SOL balance and token accounts over public RPC. No signing, ever.
+
+The dashboard is **drag-to-reorder and collapsible** (order and collapsed state
+persist in localStorage, with a reset-layout button), stacks vertically on
+mobile with no horizontal overflow, and uses Chinese-first labels with English
+subtitles.
 
 ![Backtester](docs/screenshot-backtest.png)
 ![Mobile](docs/screenshot-mobile.png)
@@ -82,19 +87,31 @@ node scripts/verify.mjs   # browser click-through of all six features + screensh
 ## How CoinGecko API is used
 
 CoinGecko data is the core of the product — every number on screen comes from
-it (or is badged as sample):
+it (or is badged as sample). Live mode (Analyst key via the local proxy) was
+verified end-to-end on 2026-12-12:
 
-- **Onchain pool search** (`/onchain/search/pools?network=solana`) — finding
-  Solana tokens/pools to add as positions or safety-check.
-- **Onchain token data** (`/onchain/networks/solana/tokens/{address}`) — live
-  USD price and total reserve (liquidity) for position valuation and patrols.
-- **Onchain token info** (`.../tokens/{address}/info`) — GT score and holder
-  distribution for the safety gate.
-- **Onchain OHLCV** (`.../pools/{pool}/ohlcv/day`) — historical daily candles
-  for the backtester, including pools that later died where retained.
+- **Core prices & markets** (`/coins/markets`, `/simple/price`) — live USD
+  price, market cap, 24h volume and FDV for position valuation and patrols.
+- **Search** (`/search`) — finding tokens to add or safety-check, with the
+  onchain pool search below tried first.
+- **Historical daily prices** (`/coins/{id}/market_chart`) — 180-day backtest
+  series (e.g. WIF: rules +22.0% vs buy-and-hold -30.4% on real data).
+- **Contract lookup** (`/coins/solana/contract/{address}`) — resolving a
+  Solana mint to its CoinGecko coin id.
+- **Onchain pool search** (`/onchain/search/pools?network=solana`) — real
+  Solana DEX pools with reserve liquidity.
+- **Onchain token data + info** (`/onchain/networks/solana/tokens/{address}`
+  and `.../info`) — total reserve, GT score and holder concentration for the
+  safety gate (a live XYZHub check was BLOCKED: $3.3k reserve, top-10 holders
+  67.4%).
+- **Onchain OHLCV** (`.../pools/{pool}/ohlcv/day`) — pool candles where a pool
+  address is known.
 - Analyst-plan access goes through the local proxy with the
-  `x-cg-pro-api-key` header against `pro-api.coingecko.com`. Without a key, the
-  same onchain shapes are read from CoinGecko's public GeckoTerminal API.
+  `x-cg-pro-api-key` header against `pro-api.coingecko.com`; the key lives only
+  in `.env` (gitignored) and never ships in the client bundle. Onchain calls
+  carry a short timeout with core-API fallback, because onchain latency from
+  some networks is very high; without a key the app uses CoinGecko's public
+  GeckoTerminal API, then clearly-labelled sample data.
 - Attribution: "Data by CoinGecko" in the app footer.
 
 ## How Solana is used

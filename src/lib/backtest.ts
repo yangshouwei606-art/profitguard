@@ -82,13 +82,13 @@ export function runBacktest(
       const pnlPct = (multiple - 1) * 100;
       const pullback = peak > 0 ? (1 - price / peak) * 100 : 0;
       if (pnlPct <= -cfg.stopLossPct) {
-        sell(c.time, price, 1, `Stop-loss (-${cfg.stopLossPct}%)`);
+        sell(c.time, price, 1, `止损退出（-${cfg.stopLossPct}%）`);
       } else if (multiple >= cfg.tp2Multiple) {
-        sell(c.time, price, 1, `Take-profit ${cfg.tp2Multiple}x — sell rest`);
+        sell(c.time, price, 1, `涨到 ${cfg.tp2Multiple} 倍，卖出剩余仓位`);
       } else if (peak > entry * 1.2 && pullback >= cfg.pullbackPct) {
-        sell(c.time, price, 1, `Pullback exit (-${cfg.pullbackPct}% from peak)`);
+        sell(c.time, price, 1, `距最高价回撤 ${cfg.pullbackPct}%，全部退出`);
       } else if (!tp1Done && multiple >= cfg.tp1Multiple) {
-        sell(c.time, price, cfg.tp1SellFrac, `Take-profit ${cfg.tp1Multiple}x — sell ${Math.round(cfg.tp1SellFrac * 100)}%`);
+        sell(c.time, price, cfg.tp1SellFrac, `涨到 ${cfg.tp1Multiple} 倍，卖出 ${Math.round(cfg.tp1SellFrac * 100)}%`);
         tp1Done = true;
       }
     }
