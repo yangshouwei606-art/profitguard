@@ -419,11 +419,13 @@ footer a { color: var(--blue); text-decoration: none; }
   /* Masonry row spans are set from JS (Dashboard effect): 4px rows, the
      18px visual gap is baked into each tile's span. */
   .tiles.masonry { grid-auto-rows: 4px; row-gap: 0; }
-  .tile { grid-column: span 5; padding: 22px; }
-  .tile.wide { grid-column: span 7; }
+  /* Two equal masonry columns: every tile span 6 so panels pack with no
+     leftover column gaps whatever order the user drags them into. */
+  .tile { grid-column: span 6; padding: 22px; }
+  .tile.wide { grid-column: span 6; }
   .tile.full { grid-column: span 12; }
-  .tile[data-layout-id="positions"] { grid-column: span 8; }
-  .tile[data-layout-id="worst"] { grid-column: span 4; }
+  .tile[data-layout-id="positions"] { grid-column: span 6; }
+  .tile[data-layout-id="worst"] { grid-column: span 6; }
   .tile .num { font-size: 32px; }
   .panel-title h3 { font-size: 17px; }
   .position-row {

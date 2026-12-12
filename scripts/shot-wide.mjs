@@ -15,6 +15,10 @@ for (const lang of ['zh', 'en']) {
   await page.screenshot({
     path: new URL(`../docs/check-wide-${lang}.png`, import.meta.url).pathname,
   });
+  await page.screenshot({
+    path: new URL(`../docs/check-full-${lang}.png`, import.meta.url).pathname,
+    fullPage: true,
+  });
   const dims = await page.evaluate(() => ({
     inner: window.innerWidth,
     doc: document.documentElement.scrollWidth,
