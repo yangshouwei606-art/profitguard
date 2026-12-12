@@ -19,7 +19,8 @@ requests a wallet signature or transaction.
    floating profit tiles, activity-ring exposure gauge, worst-case tile, and a
    per-position progress bar showing distance to the next exit trigger.
 2. **Exit-rules engine 规则引擎** — sell a fraction at 2x, sell the rest at 4x,
-   exit everything on a 20% pullback from peak, stop-loss at -25%, plus
+   exit everything on a 20% pullback from peak (protects profit), stop out
+   25% below entry (protects principal), plus
    single-position and total-exposure caps. All thresholds configurable;
    evaluation order is stop → TP2 → pullback → TP1, and the pullback exit only
    arms after price has been +20% above entry.

@@ -114,7 +114,7 @@ export function nextTrigger(pos: Position, cfg: RulesConfig): NextTrigger {
   }
 
   candidates.push({
-    label: `止损线 -${cfg.stopLossPct}%`,
+    label: `跌破入场价 ${cfg.stopLossPct}% 止损（保本金）`,
     progress: clamp01(Math.max(0, -pnl) / cfg.stopLossPct),
     distance: `还差 ${Math.max(0, cfg.stopLossPct + pnl).toFixed(1)}%`,
     level: pnl <= -cfg.stopLossPct * 0.8 ? 'warn' : 'ok',

@@ -710,8 +710,8 @@ function Dashboard(p: DashboardProps) {
           <div className="legend" style={{ lineHeight: 2 }}>
             <div>涨到 <b>{p.rules.tp1Multiple} 倍</b>卖出 {Math.round(p.rules.tp1SellFrac * 100)}%</div>
             <div>涨到 <b>{p.rules.tp2Multiple} 倍</b>卖出剩余仓位</div>
-            <div>距最高价回撤 <b>{p.rules.pullbackPct}%</b> 全部退出</div>
-            <div>止损线 <b>-{p.rules.stopLossPct}%</b></div>
+            <div>距最高价回撤 <b>{p.rules.pullbackPct}%</b> 全部退出（保利润）</div>
+            <div>跌破入场价 <b>{p.rules.stopLossPct}%</b> 止损（保本金）</div>
           </div>
         </LayoutPanel>
       ),
@@ -1089,7 +1089,7 @@ function BacktestView({ mode, rules, pushLog }: {
             结果已包含以下假设：每次卖出手续费 {feePct}% + 滑点 {slippagePct}%，
             两种策略最后按市值退出时也同样扣除。规则：涨到 {rules.tp1Multiple} 倍卖出 {Math.round(rules.tp1SellFrac * 100)}%，
             涨到 {rules.tp2Multiple} 倍卖出剩余，距最高价回撤 {rules.pullbackPct}% 全部退出，
-            止损 -{rules.stopLossPct}%。历史模拟不代表未来收益。
+            跌破入场价 {rules.stopLossPct}% 止损（保本金）。历史模拟不代表未来收益。
           </div>
         </>
       )}
