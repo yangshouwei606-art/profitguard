@@ -248,14 +248,19 @@ body.panel-dragging { cursor: grabbing; user-select: none; }
 .summary-stat .num { font-size: 27px; }
 .summary-pct { font-size: 16px; font-weight: 650; }
 
-.ringrow { display: flex; align-items: center; gap: 14px; }
-.ring { position: relative; width: 78px; height: 78px; flex: none; }
-.ring .c {
-  position: absolute; inset: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
+/* Risk numbers panel (plain numbers + bars, replaces activity rings) */
+.risknums { display: flex; flex-direction: column; gap: 14px; }
+.risknum-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
 }
-.ring .c b { font-size: 16px; }
-.ring .c span { font-size: 9px; color: var(--muted); }
+.risknum-head .summary-label { margin-bottom: 0; }
+.risknum-value {
+  font-variant-numeric: tabular-nums; font-size: 24px; font-weight: 700;
+  letter-spacing: -0.4px; white-space: nowrap;
+}
+.risknum-cap { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.risknum .bar { margin-top: 7px; }
+.risknum-alerts { font-size: 12.5px; color: var(--muted); }
 .legend { font-size: 12px; line-height: 1.9; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 
@@ -425,7 +430,8 @@ footer a { color: var(--blue); text-decoration: none; }
   .position-trigger { grid-column: 1 / -1; }
   .mobile-label { display: block; }
   .position-pnl { text-align: right; }
-  .ringrow { gap: 12px; }
+  .risknums { gap: 12px; }
+  .risknum-value { font-size: 21px; }
   .dock {
     width: calc(100vw - 20px);
     max-width: calc(100vw - 20px);

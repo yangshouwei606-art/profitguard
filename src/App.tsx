@@ -521,28 +521,75 @@ function PatrolTimeline({ lastPatrol, patrolBusy, log, alerts }: {
   );
 }
 
-function Rings({ exposurePct, lockedTotal, alertCount }: { exposurePct: number; lockedTotal: number; alertCount: number }) {
-  const r1 = 36, r2 = 24;
-  const c1 = 2 * Math.PI * r1, c2 = 2 * Math.PI * r2;
-  const frac1 = Math.min(1, exposurePct / 100);
-  const frac2 = Math.min(1, Math.max(0, lockedTotal) / 500);
+interface RiskNumbersProps {
+  exposurePct: number;
+  exposureCapPct: number;
+  portfolioUsd: number;
+  lockedTotal: number;
+  floatingTotal: number;
+  alertCount: number;
+  nearest: { symbol: string; label: string; distance: string; progress: number; warn: boolean } | null;
+}
+
+/** Plain-number risk panel: exposure vs cap, locked profit, floating PnL. */
+function RiskNumbers(p: RiskNumbersProps) {
+  const deployedUsd = (p.exposurePct / 100) * p.portfolioUsd;
+  const exposureFrac = p.exposureCapPct > 0 ? Math.min(1, p.exposurePct / p.exposureCapPct) : 0;
+  const overCap = p.exposurePct > p.exposureCapPct;
   return (
-    <div className="ringrow">
-      <div className="ring">
-        <svg width="78" height="78" viewBox="0 0 86 86">
-          <circle cx="43" cy="43" r={r1} fill="none" stroke="rgba(77,163,255,.18)" strokeWidth="9" />
-          <circle cx="43" cy="43" r={r1} fill="none" stroke="#4da3ff" strokeWidth="9" strokeLinecap="round"
-            strokeDasharray={c1} strokeDashoffset={c1 * (1 - frac1)} transform="rotate(-90 43 43)" />
-          <circle cx="43" cy="43" r={r2} fill="none" stroke="rgba(48,209,88,.18)" strokeWidth="9" />
-          <circle cx="43" cy="43" r={r2} fill="none" stroke="#30d158" strokeWidth="9" strokeLinecap="round"
-            strokeDasharray={c2} strokeDashoffset={c2 * (1 - frac2)} transform="rotate(-90 43 43)" />
-        </svg>
-        <div className="c"><b>{exposurePct.toFixed(0)}%</b><span>{pick('Exposure', '总敞口')}</span></div>
+    <div className="risknums">
+      <div className="risknum">
+        <div className="risknum-head">
+          <span className="summary-label">{pick('Exposure', '风险敞口')}</span>
+          <span className={`risknum-value ${overCap ? 'dn' : ''}`}>
+            {p.exposurePct.toFixed(0)}%{' '}
+            <span className="risknum-cap">{pick(`of ${p.exposureCapPct}% cap`, `上限 ${p.exposureCapPct}%`)}</span>
+          </span>
+        </div>
+        <div className="bar">
+          <i style={{ width: `${Math.round(exposureFrac * 100)}%`, background: overCap ? 'var(--orange)' : 'var(--blue)' }} />
+        </div>
+        <div className="sub">
+          {pick(
+            `${fmtUsd(deployedUsd)} deployed of ${fmtUsd(p.portfolioUsd)} paper capital`,
+            `已投入 ${fmtUsd(deployedUsd)}，模拟资金共 ${fmtUsd(p.portfolioUsd)}`,
+          )}
+        </div>
       </div>
-      <div className="legend">
-        <div><i className="dot" style={{ background: '#4da3ff' }} />{pick('Exposure', '风险敞口')} {exposurePct.toFixed(0)}%</div>
-        <div><i className="dot" style={{ background: '#30d158' }} />{pick('Locked', '已锁定')} {fmtSignedUsd(lockedTotal)}</div>
-        <div><i className="dot" style={{ background: '#ff9f0a' }} />{pick(`${alertCount} alerts to review`, `${alertCount} 条警报待处理`)}</div>
+      <div className="risknum">
+        <div className="risknum-head">
+          <span className="summary-label">{pick('Locked profit', '已锁定利润')}</span>
+          <span className={`risknum-value ${p.lockedTotal >= 0 ? 'up' : 'dn'}`}>{fmtSignedUsd(p.lockedTotal)}</span>
+        </div>
+        <div className="sub">{pick('Banked by exit rules — it can no longer evaporate', '已由退出规则落袋，不会再蒸发')}</div>
+      </div>
+      <div className="risknum">
+        <div className="risknum-head">
+          <span className="summary-label">{pick('Floating PnL', '浮盈')}</span>
+          <span className={`risknum-value ${p.floatingTotal >= 0 ? 'up' : 'dn'}`}>{fmtSignedUsd(p.floatingTotal)}</span>
+        </div>
+        {p.nearest ? (
+          <>
+            <div className="bar">
+              <i
+                style={{
+                  width: `${Math.round(p.nearest.progress * 100)}%`,
+                  background: p.nearest.warn ? 'var(--orange)' : 'var(--blue)',
+                }}
+              />
+            </div>
+            <div className={`sub ${p.nearest.warn ? 'wn' : ''}`}>
+              {pick('Nearest exit trigger: ', '最近的退出触发：')}
+              {p.nearest.symbol} · {p.nearest.label} · {p.nearest.distance}
+            </div>
+          </>
+        ) : (
+          <div className="sub">{pick('No open positions under guard', '暂无持仓在守护中')}</div>
+        )}
+      </div>
+      <div className="risknum-alerts">
+        <i className="dot" style={{ background: '#ff9f0a' }} />
+        {pick(`${p.alertCount} alerts to review`, `${p.alertCount} 条警报待处理`)}
       </div>
     </div>
   );
@@ -578,6 +625,19 @@ function Dashboard(p: DashboardProps) {
   const principalTotal = p.positions.reduce((s, x) => s + x.sizeUsd, 0);
   const totalPnl = p.lockedTotal + p.floatingTotal;
   const totalPnlPct = principalTotal > 0 ? (totalPnl / principalTotal) * 100 : 0;
+  // Exit trigger closest to firing across open positions, for the risk panel.
+  const nearestTrig = open
+    .map((pos) => ({ symbol: pos.symbol, trig: nextTrigger(pos, p.rules) }))
+    .sort((a, b) => b.trig.progress - a.trig.progress)[0];
+  const nearest = nearestTrig
+    ? {
+        symbol: nearestTrig.symbol,
+        label: nearestTrig.trig.label,
+        distance: nearestTrig.trig.distance,
+        progress: nearestTrig.trig.progress,
+        warn: nearestTrig.trig.level !== 'ok',
+      }
+    : null;
 
   const panels: { id: string; node: ReactNode }[] = [
     {
@@ -615,8 +675,16 @@ function Dashboard(p: DashboardProps) {
     {
       id: 'risk',
       node: (
-        <LayoutPanel id="risk" title={pick('Risk rings', '风险圆环')} subtitle={pick('风险圆环', 'Risk rings')} className="glass tile" draggable>
-          <Rings exposurePct={p.exposurePct} lockedTotal={p.lockedTotal} alertCount={alertCount} />
+        <LayoutPanel id="risk" title={pick('Risk numbers', '风险数字')} subtitle={pick('风险数字', 'Risk numbers')} className="glass tile" draggable>
+          <RiskNumbers
+            exposurePct={p.exposurePct}
+            exposureCapPct={p.rules.exposureCapPct}
+            portfolioUsd={p.rules.portfolioUsd}
+            lockedTotal={p.lockedTotal}
+            floatingTotal={p.floatingTotal}
+            alertCount={alertCount}
+            nearest={nearest}
+          />
         </LayoutPanel>
       ),
     },

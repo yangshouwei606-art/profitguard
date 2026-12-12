@@ -64,7 +64,8 @@ await step('dashboard renders positions + tiles', async () => {
   await page.getByText('Gain/loss', { exact: true }).waitFor();
   await page.getByText('Locked profit').first().waitFor();
   await page.getByText('BONK', { exact: false }).first().waitFor();
-  await page.getByText('Risk rings').waitFor();
+  await page.getByText('Risk numbers').waitFor();
+  await page.getByText('Nearest exit trigger:').waitFor();
   await assertNoHorizontalOverflow('desktop dashboard');
 });
 await shotPage('screenshot-en-dashboard.png');

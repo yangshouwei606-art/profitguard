@@ -20,7 +20,8 @@ fallback; English UI by default, 中文 toggle in the header)
 ## Features
 
 1. **Positions dashboard 仓位看板** — paper positions with live PnL, locked vs
-   floating profit tiles, activity-ring exposure gauge, worst-case tile, and a
+   floating profit tiles, a plain-number risk panel (exposure vs cap, locked
+   profit, floating PnL with nearest exit trigger), worst-case tile, and a
    per-position progress bar showing distance to the next exit trigger.
 2. **Exit-rules engine 规则引擎** — sell a fraction at 2x, sell the rest at 4x,
    exit everything on a 20% pullback from peak (protects profit), stop out
@@ -139,7 +140,7 @@ src/lib/backtest.ts    Rules vs buy-and-hold simulator (fees/slippage explicit)
 src/lib/sampleData.ts  Clearly-labelled sample tokens/history (demo fallback)
 src/lib/wallet.ts      Read-only Phantom connect + public RPC reads
 src/lib/i18n.ts        English-default / 中文 toggle copy picker
-src/App.tsx            UI: glass tiles, rings, dock, six feature views
+src/App.tsx            UI: glass tiles, risk numbers, dock, six feature views
 server/proxy.mjs       Local key proxy (holds COINGECKO_API_KEY server-side)
 scripts/               Logic tests + browser verification
 ```
