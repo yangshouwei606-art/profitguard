@@ -13,17 +13,16 @@ export default function Chart({ lines }: { lines: ChartLine[] }) {
 
   useEffect(() => {
     if (!ref.current) return;
-    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
     const chart = createChart(ref.current, {
       autoSize: true,
       layout: {
         background: { color: 'transparent' },
-        textColor: dark ? '#a1a1a6' : '#6e6e73',
+        textColor: '#93a3ba',
         fontFamily: '-apple-system, "SF Pro Text", sans-serif',
       },
       grid: {
-        vertLines: { color: dark ? 'rgba(255,255,255,0.06)' : 'rgba(60,60,67,0.08)' },
-        horzLines: { color: dark ? 'rgba(255,255,255,0.06)' : 'rgba(60,60,67,0.08)' },
+        vertLines: { color: 'rgba(255,255,255,0.06)' },
+        horzLines: { color: 'rgba(255,255,255,0.06)' },
       },
       rightPriceScale: { borderVisible: false },
       timeScale: { borderVisible: false },

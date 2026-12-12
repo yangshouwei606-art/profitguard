@@ -314,8 +314,8 @@ export default function App() {
     <div className="shell">
       <header className="glass head">
         <div className="logo">
-          Profit<span className="grad">Guard</span> 守盈哨兵
-          <small>没人盯着退出，浮盈就会蒸发。守盈哨兵替你盯。 <span>Exit-risk sentinel</span></small>
+          守盈<span className="grad">哨兵</span>
+          <small>ProfitGuard · 没人盯着退出，浮盈就会蒸发。哨兵替你盯。</small>
         </div>
         <div className="head-actions">
           <span className="status">
@@ -337,6 +337,8 @@ export default function App() {
           <b>样例数据</b>：下方价格是模拟的。接入 CoinGecko 后，这里会显示 Solana 实时数据。
         </div>
       )}
+
+      <PatrolTimeline lastPatrol={lastPatrol} patrolBusy={patrolBusy} log={log} alerts={alerts} />
 
       {topAlert && view !== 'alerts' && (
         <div className="glass alert-banner">
@@ -431,6 +433,81 @@ export default function App() {
   );
 }
 
+
+const fmtClock = (ts: number) =>
+  new Date(ts).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+/**
+ * 哨兵值班表 (direction C memory point): 24 ticks, one per 15-minute patrol
+ * slot, ending at the next scheduled patrol. Lit ticks come from real
+ * patrol-completion log entries; orange ticks from real alerts in that
+ * slot; the glowing tick is the next patrol, with a live countdown.
+ */
+function PatrolTimeline({ lastPatrol, patrolBusy, log, alerts }: {
+  lastPatrol: number | null;
+  patrolBusy: boolean;
+  log: LogEntry[];
+  alerts: AlertItem[];
+}) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const nextPatrol = lastPatrol ? lastPatrol + PATROL_MS : null;
+  const anchor = nextPatrol ?? now;
+  const start = anchor - 23 * PATROL_MS;
+  const patrolTimes = log
+    .filter((l) => l.kind === 'info' && l.decision.startsWith('巡检完成'))
+    .map((l) => l.ts);
+  const alertTimes = alerts.map((a) => a.ts);
+
+  const ticks = Array.from({ length: 24 }, (_, i) => {
+    const slotStart = start + i * PATROL_MS;
+    const slotEnd = slotStart + PATROL_MS;
+    if (i === 23) return { slotStart, state: 'now' as const };
+    if (alertTimes.some((t) => t >= slotStart && t < slotEnd)) return { slotStart, state: 'warn' as const };
+    if (patrolTimes.some((t) => t >= slotStart && t < slotEnd)) return { slotStart, state: 'done' as const };
+    return { slotStart, state: 'empty' as const };
+  });
+  const lastWarn = [...ticks].reverse().find((t) => t.state === 'warn');
+  const remainMs = nextPatrol ? nextPatrol - now : null;
+  const countdown =
+    remainMs == null
+      ? '首次巡检中'
+      : remainMs <= 0
+        ? '即将巡检'
+        : `${String(Math.floor(remainMs / 60000)).padStart(2, '0')}:${String(Math.floor((remainMs % 60000) / 1000)).padStart(2, '0')}`;
+
+  return (
+    <section className="patrol" aria-label="哨兵值班表">
+      <div className="patrol-head">
+        <h2>哨兵值班表<small>Patrol</small></h2>
+        <div className="patrol-next">
+          {lastPatrol ? `上次巡检 ${fmtClock(lastPatrol)} · ` : ''}
+          {patrolBusy ? '正在巡检…' : <>下一次 <b>{nextPatrol ? fmtClock(nextPatrol) : '—'}</b>（还剩 {countdown}）</>}
+          {' '}· 每 15 分钟一轮
+        </div>
+      </div>
+      <div className="patrol-ticks" aria-hidden="true">
+        {ticks.map((t) => (
+          <i
+            key={t.slotStart}
+            className={`${t.state === 'empty' ? '' : t.state}${t.state === 'now' && patrolBusy ? ' busy' : ''}`}
+            title={`${fmtClock(t.slotStart)} ${t.state === 'warn' ? '发出警报' : t.state === 'done' ? '已巡检' : t.state === 'now' ? '下一次巡检' : '无记录'}`}
+          />
+        ))}
+      </div>
+      <div className="patrol-labels">
+        <span>{fmtClock(start)}</span>
+        {lastWarn && <span className="warn-note">橙色格：{fmtClock(lastWarn.slotStart)} 那轮发出警报</span>}
+        <span>{nextPatrol ? fmtClock(nextPatrol) : ''}</span>
+      </div>
+    </section>
+  );
+}
+
 function Rings({ exposurePct, lockedTotal, alertCount }: { exposurePct: number; lockedTotal: number; alertCount: number }) {
   const r1 = 36, r2 = 24;
   const c1 = 2 * Math.PI * r1, c2 = 2 * Math.PI * r2;
@@ -440,19 +517,19 @@ function Rings({ exposurePct, lockedTotal, alertCount }: { exposurePct: number; 
     <div className="ringrow">
       <div className="ring">
         <svg width="78" height="78" viewBox="0 0 86 86">
-          <circle cx="43" cy="43" r={r1} fill="none" stroke="rgba(255,45,85,.18)" strokeWidth="9" />
-          <circle cx="43" cy="43" r={r1} fill="none" stroke="#ff2d55" strokeWidth="9" strokeLinecap="round"
+          <circle cx="43" cy="43" r={r1} fill="none" stroke="rgba(77,163,255,.18)" strokeWidth="9" />
+          <circle cx="43" cy="43" r={r1} fill="none" stroke="#4da3ff" strokeWidth="9" strokeLinecap="round"
             strokeDasharray={c1} strokeDashoffset={c1 * (1 - frac1)} transform="rotate(-90 43 43)" />
-          <circle cx="43" cy="43" r={r2} fill="none" stroke="rgba(52,199,89,.18)" strokeWidth="9" />
-          <circle cx="43" cy="43" r={r2} fill="none" stroke="#34c759" strokeWidth="9" strokeLinecap="round"
+          <circle cx="43" cy="43" r={r2} fill="none" stroke="rgba(48,209,88,.18)" strokeWidth="9" />
+          <circle cx="43" cy="43" r={r2} fill="none" stroke="#30d158" strokeWidth="9" strokeLinecap="round"
             strokeDasharray={c2} strokeDashoffset={c2 * (1 - frac2)} transform="rotate(-90 43 43)" />
         </svg>
         <div className="c"><b>{exposurePct.toFixed(0)}%</b><span>总敞口</span></div>
       </div>
       <div className="legend">
-        <div><i className="dot" style={{ background: '#ff2d55' }} />风险敞口 {exposurePct.toFixed(0)}%</div>
-        <div><i className="dot" style={{ background: '#34c759' }} />已锁定 {fmtSignedUsd(lockedTotal)}</div>
-        <div><i className="dot" style={{ background: '#ff9500' }} />{alertCount} 条警报待处理</div>
+        <div><i className="dot" style={{ background: '#4da3ff' }} />风险敞口 {exposurePct.toFixed(0)}%</div>
+        <div><i className="dot" style={{ background: '#30d158' }} />已锁定 {fmtSignedUsd(lockedTotal)}</div>
+        <div><i className="dot" style={{ background: '#ff9f0a' }} />{alertCount} 条警报待处理</div>
       </div>
     </div>
   );
