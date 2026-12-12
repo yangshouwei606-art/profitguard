@@ -8,6 +8,7 @@
 //   survivorship trimming.
 
 import type { Candle, RulesConfig } from './types';
+import { pick } from './i18n.ts';
 
 export interface BacktestTrade {
   time: number;
@@ -82,13 +83,13 @@ export function runBacktest(
       const pnlPct = (multiple - 1) * 100;
       const pullback = peak > 0 ? (1 - price / peak) * 100 : 0;
       if (pnlPct <= -cfg.stopLossPct) {
-        sell(c.time, price, 1, `止损退出（-${cfg.stopLossPct}%）`);
+        sell(c.time, price, 1, pick(`Stop-loss exit (${cfg.stopLossPct}% below entry)`, `止损退出（跌破入场价 ${cfg.stopLossPct}%）`));
       } else if (multiple >= cfg.tp2Multiple) {
-        sell(c.time, price, 1, `涨到 ${cfg.tp2Multiple} 倍，卖出剩余仓位`);
+        sell(c.time, price, 1, pick(`Reached ${cfg.tp2Multiple}x — sell the rest`, `涨到 ${cfg.tp2Multiple} 倍，卖出剩余仓位`));
       } else if (peak > entry * 1.2 && pullback >= cfg.pullbackPct) {
-        sell(c.time, price, 1, `距最高价回撤 ${cfg.pullbackPct}%，全部退出`);
+        sell(c.time, price, 1, pick(`${cfg.pullbackPct}% pullback from peak — exit all`, `距最高价回撤 ${cfg.pullbackPct}%，全部退出`));
       } else if (!tp1Done && multiple >= cfg.tp1Multiple) {
-        sell(c.time, price, cfg.tp1SellFrac, `涨到 ${cfg.tp1Multiple} 倍，卖出 ${Math.round(cfg.tp1SellFrac * 100)}%`);
+        sell(c.time, price, cfg.tp1SellFrac, pick(`Reached ${cfg.tp1Multiple}x — sell ${Math.round(cfg.tp1SellFrac * 100)}%`, `涨到 ${cfg.tp1Multiple} 倍，卖出 ${Math.round(cfg.tp1SellFrac * 100)}%`));
         tp1Done = true;
       }
     }

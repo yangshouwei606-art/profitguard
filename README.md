@@ -11,7 +11,11 @@ you decide the exit while you are calm, then enforces it every 15 minutes.
 Paper trading is the default. ProfitGuard never trades real money and never
 requests a wallet signature or transaction.
 
-![Dashboard](docs/screenshot-dashboard.png)
+**Live demo:** https://yangshouwei606-art.github.io/profitguard/
+(keyless — CoinGecko public onchain data, with clearly-labelled sample
+fallback; English UI by default, 中文 toggle in the header)
+
+![Dashboard](docs/screenshot-en-dashboard.png)
 
 ## Features
 
@@ -43,11 +47,11 @@ SOL balance and token accounts over public RPC. No signing, ever.
 
 The dashboard is **drag-to-reorder and collapsible** (order and collapsed state
 persist in localStorage, with a reset-layout button), stacks vertically on
-mobile with no horizontal overflow, and uses Chinese-first labels with English
-subtitles.
+mobile with no horizontal overflow, and is **bilingual**: English by default
+for submission, with a 中文 toggle in the header (persisted in localStorage).
 
 ![Backtester](docs/screenshot-backtest.png)
-![Mobile](docs/screenshot-mobile.png)
+![Mobile](docs/screenshot-en-mobile.png)
 
 ## Quick start
 
@@ -134,6 +138,7 @@ src/lib/rules.ts       Exit-rules engine (pure, unit-tested)
 src/lib/backtest.ts    Rules vs buy-and-hold simulator (fees/slippage explicit)
 src/lib/sampleData.ts  Clearly-labelled sample tokens/history (demo fallback)
 src/lib/wallet.ts      Read-only Phantom connect + public RPC reads
+src/lib/i18n.ts        English-default / 中文 toggle copy picker
 src/App.tsx            UI: glass tiles, rings, dock, six feature views
 server/proxy.mjs       Local key proxy (holds COINGECKO_API_KEY server-side)
 scripts/               Logic tests + browser verification

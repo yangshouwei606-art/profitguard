@@ -9,10 +9,12 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
+import { pick, type Lang } from '../lib/i18n';
 
 export type CollapsedState = Record<string, boolean>;
 
 interface LayoutContextValue {
+  lang: Lang;
   order: string[];
   collapsed: CollapsedState;
   draggingId: string | null;
@@ -24,6 +26,7 @@ interface LayoutContextValue {
 }
 
 const LayoutContext = createContext<LayoutContextValue>({
+  lang: 'en',
   order: [],
   collapsed: {},
   draggingId: null,
@@ -35,6 +38,7 @@ const LayoutContext = createContext<LayoutContextValue>({
 });
 
 interface LayoutProviderProps {
+  lang: Lang;
   order: string[];
   collapsed: CollapsedState;
   onOrderChange: (order: string[]) => void;
@@ -43,6 +47,7 @@ interface LayoutProviderProps {
 }
 
 export function LayoutProvider({
+  lang,
   order,
   collapsed,
   onOrderChange,
@@ -90,6 +95,7 @@ export function LayoutProvider({
 
   const value = useMemo<LayoutContextValue>(
     () => ({
+      lang,
       order,
       collapsed,
       draggingId,
@@ -99,7 +105,7 @@ export function LayoutProvider({
       movePanel,
       movePanelBy,
     }),
-    [collapsed, draggingId, dropTargetId, movePanel, movePanelBy, order, setDragging, toggleCollapsed],
+    [lang, collapsed, draggingId, dropTargetId, movePanel, movePanelBy, order, setDragging, toggleCollapsed],
   );
 
   return <LayoutContext.Provider value={value}>{children}</LayoutContext.Provider>;
@@ -285,8 +291,8 @@ export default function LayoutPanel({
           <button
             type="button"
             className="drag-handle"
-            aria-label={`拖动排序：${typeof title === 'string' ? title : id}。也可以用方向键移动。`}
-            title="按住拖动排序"
+            aria-label={pick(`Drag to reorder: ${typeof title === 'string' ? title : id}. Arrow keys also move it.`, `拖动排序：${typeof title === 'string' ? title : id}。也可以用方向键移动。`)}
+            title={pick('Hold and drag to reorder', '按住拖动排序')}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -303,10 +309,10 @@ export default function LayoutPanel({
         <button
           type="button"
           className="collapse-button"
-          aria-label={`${isCollapsed ? '展开' : '折叠'}${typeof title === 'string' ? title : ''}`}
+          aria-label={pick(`${isCollapsed ? 'Expand' : 'Collapse'} ${typeof title === 'string' ? title : ''}`, `${isCollapsed ? '展开' : '折叠'}${typeof title === 'string' ? title : ''}`)}
           aria-expanded={!isCollapsed}
           aria-controls={contentId}
-          title={isCollapsed ? '展开' : '折叠'}
+          title={isCollapsed ? pick('Expand', '展开') : pick('Collapse', '折叠')}
           onClick={() => layout.toggleCollapsed(id)}
         >
           <ChevronIcon />

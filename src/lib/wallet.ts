@@ -1,3 +1,4 @@
+import { pick } from './i18n.ts';
 // Read-only Solana wallet connect (Phantom via window.solana).
 // ProfitGuard NEVER requests a signature or a transaction. It only reads
 // the public key, SOL balance and token accounts over public RPC.
@@ -38,7 +39,7 @@ async function rpc(method: string, params: unknown[]): Promise<any> {
 
 export async function connectWalletReadOnly(): Promise<WalletState> {
   const p = provider();
-  if (!p) throw new Error('未找到 Solana 钱包。请安装 Phantom，或继续使用模拟盘。');
+  if (!p) throw new Error(pick('No Solana wallet found. Install Phantom, or keep using paper trading.', '未找到 Solana 钱包。请安装 Phantom，或继续使用模拟盘。'));
   const { publicKey } = await p.connect();
   const address = publicKey.toString();
 

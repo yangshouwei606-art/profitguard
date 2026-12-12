@@ -20,6 +20,7 @@
 
 import type { Candle, DataMode, SafetyReport, TokenRef } from './types';
 import { SAMPLE_TOKENS, sampleCandles, sampleSafety } from './sampleData';
+import { pick } from './i18n.ts';
 
 const PROXY_BASE = '/api/coingecko';
 const PUBLIC_BASE = 'https://api.geckoterminal.com/api/v2';
@@ -382,45 +383,45 @@ export async function getSafety(
   const checks: SafetyReport['checks'] = [
     reserve != null
       ? {
-          label: '流动性深度',
+          label: pick('Liquidity depth', '流动性深度'),
           status: reserve < 10_000 ? 'fail' : reserve < 100_000 ? 'warn' : 'pass',
-          detail: `Solana 各流动性池合计约 $${Math.round(reserve).toLocaleString()}（CoinGecko 链上数据）。`,
+          detail: pick(`~$${Math.round(reserve).toLocaleString()} across Solana pools (CoinGecko onchain data).`, `Solana 各流动性池合计约 $${Math.round(reserve).toLocaleString()}（CoinGecko 链上数据）。`),
         }
       : {
-          label: '交易活跃度',
+          label: pick('Trading activity', '交易活跃度'),
           status: volume == null ? 'unknown' : volume < 10_000 ? 'fail' : volume < 100_000 ? 'warn' : 'pass',
           detail:
             volume == null
-              ? 'CoinGecko 未返回流动性或成交量数据。'
-              : `24 小时成交量约 $${Math.round(volume).toLocaleString()}（CoinGecko 实时数据；链上池储备暂未返回）。`,
+              ? pick('CoinGecko returned no liquidity or volume data.', 'CoinGecko 未返回流动性或成交量数据。')
+              : pick(`24h volume ~$${Math.round(volume).toLocaleString()} (CoinGecko live data; onchain pool reserve not returned).`, `24 小时成交量约 $${Math.round(volume).toLocaleString()}（CoinGecko 实时数据；链上池储备暂未返回）。`),
         },
     score != null
       ? {
-          label: 'CoinGecko GT 评分',
+          label: pick('CoinGecko GT score', 'CoinGecko GT 评分'),
           status: score < 30 ? 'fail' : score < 55 ? 'warn' : 'pass',
-          detail: `GT 评分 ${score}/100，综合流动性池、交易、创建时间、信息完整度和持有人质量。`,
+          detail: pick(`GT score ${score}/100 — pools, trading, age, info completeness and holder quality.`, `GT 评分 ${score}/100，综合流动性池、交易、创建时间、信息完整度和持有人质量。`),
         }
       : {
-          label: '市值规模',
+          label: pick('Market cap', '市值规模'),
           status:
             marketCap == null ? 'unknown' : marketCap < 1_000_000 ? 'fail' : marketCap < 10_000_000 ? 'warn' : 'pass',
           detail:
             marketCap == null
-              ? '该代币暂无 GT 评分或市值数据。'
-              : `市值约 $${Math.round(marketCap).toLocaleString()}（CoinGecko 实时数据；GT 评分暂未返回）。`,
+              ? pick('No GT score or market-cap data for this token yet.', '该代币暂无 GT 评分或市值数据。')
+              : pick(`Market cap ~$${Math.round(marketCap).toLocaleString()} (CoinGecko live data; GT score not returned).`, `市值约 $${Math.round(marketCap).toLocaleString()}（CoinGecko 实时数据；GT 评分暂未返回）。`),
         },
     {
-      label: '持仓集中度',
+      label: pick('Holder concentration', '持仓集中度'),
       status: top10 == null ? 'unknown' : top10 > 60 ? 'fail' : top10 > 40 ? 'warn' : 'pass',
       detail:
         top10 == null
-          ? '链上接口未返回持仓分布，无法判断集中度。'
-          : `前 10 名持有人控制总供应量的 ${top10.toFixed(1)}%。`,
+          ? pick('Onchain API returned no holder distribution — concentration unknown.', '链上接口未返回持仓分布，无法判断集中度。')
+          : pick(`Top 10 holders control ${top10.toFixed(1)}% of supply.`, `前 10 名持有人控制总供应量的 ${top10.toFixed(1)}%。`),
     },
     {
-      label: '增发 / 冻结权限',
+      label: pick('Mint / freeze authority', '增发 / 冻结权限'),
       status: 'unknown',
-      detail: '当前接口未提供此项；涉及真实资金前，请在 Solana 浏览器中再次核对。',
+      detail: pick('Not provided by this API — verify in a Solana explorer before risking real funds.', '当前接口未提供此项；涉及真实资金前，请在 Solana 浏览器中再次核对。'),
     },
   ];
 

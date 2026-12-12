@@ -14,6 +14,8 @@ const shot = (name) => new URL(`../docs/${name}`, import.meta.url).pathname;
 
 const browser = await chromium.launch({ executablePath: EXE, args: ['--no-sandbox'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+// English is the submission default; pin it so verification is deterministic.
+await page.addInitScript(() => localStorage.setItem('profitguard:lang', 'en'));
 const errors = [];
 page.on('console', (m) => {
   if (m.type() !== 'error') return;
@@ -58,22 +60,22 @@ const assertNoHorizontalOverflow = async (label) => {
 };
 
 await step('dashboard renders positions + tiles', async () => {
-  await page.getByText('已锁定利润').first().waitFor();
+  await page.getByText('Locked profit').first().waitFor();
   await page.getByText('BONK', { exact: false }).first().waitFor();
-  await page.getByText('风险圆环').waitFor();
+  await page.getByText('Risk rings').waitFor();
   await assertNoHorizontalOverflow('desktop dashboard');
 });
-await shotPage('screenshot-dashboard.png');
+await shotPage('screenshot-en-dashboard.png');
 
 await step('data mode badge', async () => {
   const body = await page.textContent('body');
-  const mode = /实时数据/.test(body) ? 'live' : /公开数据/.test(body) ? 'public' : 'sample';
+  const mode = /Live data/.test(body) ? 'live' : /Public data/.test(body) ? 'public' : 'sample';
   console.log(`       mode=${mode}`);
   if (process.env.PG_EXPECT_LIVE && mode !== 'live') throw new Error(`expected live mode, got ${mode}`);
 });
 
 await step('stress test fires exit rules', async () => {
-  const btn = page.getByRole('button', { name: /压力测试/ });
+  const btn = page.getByRole('button', { name: /Stress test/ });
   if (await btn.count()) {
     await btn.click();
     await page.waitForTimeout(1200);
@@ -81,52 +83,52 @@ await step('stress test fires exit rules', async () => {
 });
 
 await step('add-position search + safety block (XYZ)', async () => {
-  await page.getByPlaceholder(/BONK 或合约地址/).fill('XYZ');
-  await page.getByRole('button', { name: '搜索流动性池' }).click();
+  await page.getByPlaceholder(/BONK or a contract address/).fill('XYZ');
+  await page.getByRole('button', { name: 'Search pools' }).click();
   const row = page.locator('.search-results button').first();
   await row.waitFor({ timeout: 25000 }); // onchain attempt may time out to core
   await row.click();
   await page.waitForFunction(
-    () => /已拦截|需要谨慎|已通过/.test(document.body.textContent || ''),
+    () => /BLOCKED|CAUTION|PASSED/.test(document.body.textContent || ''),
     null,
     { timeout: 25000 },
   );
   const body = await page.textContent('body');
-  if (!/已拦截|需要谨慎|已通过/.test(body)) throw new Error('no safety verdict shown');
+  if (!/BLOCKED|CAUTION|PASSED/.test(body)) throw new Error('no safety verdict shown');
 });
 await shotPage('screenshot-safety.png');
 
 await step('backtester runs and charts', async () => {
-  await page.locator('.dock button', { hasText: '回测器' }).click();
-  await page.getByRole('button', { name: '开始回测' }).click();
+  await page.locator('.dock button', { hasText: 'Backtest' }).click();
+  await page.getByRole('button', { name: 'Run backtest' }).click();
   await page.waitForTimeout(4000);
-  await page.getByText('规则策略最终值').waitFor();
-  await page.getByText(/结果已包含以下假设/).waitFor();
+  await page.getByText('Rules final value').waitFor();
+  await page.getByText(/Assumptions included/).waitFor();
   await assertNoHorizontalOverflow('desktop backtest');
 });
 await shotPage('screenshot-backtest.png');
 
 await step('rules view saves', async () => {
-  await page.locator('.dock button', { hasText: '规则引擎' }).click();
-  await page.getByRole('button', { name: '保存规则' }).click();
+  await page.locator('.dock button', { hasText: 'Rules' }).click();
+  await page.getByRole('button', { name: 'Save rules' }).click();
   await page.waitForTimeout(400);
 });
 
 await step('decision log has entries + export button', async () => {
-  await page.locator('.dock button', { hasText: '决策日志' }).click();
-  await page.getByRole('button', { name: '导出 JSONL' }).waitFor();
+  await page.locator('.dock button', { hasText: 'Log' }).click();
+  await page.getByRole('button', { name: 'Export JSONL' }).waitFor();
   const body = await page.textContent('body');
-  if (!/巡检完成/.test(body)) throw new Error('no patrol entries in log');
+  if (!/Patrol complete/.test(body)) throw new Error('no patrol entries in log');
 });
 await shotPage('screenshot-log.png');
 
 await step('alerts view renders', async () => {
-  await page.locator('.dock button', { hasText: '警报推送' }).click();
-  await page.getByText(/定时巡检与警报推送/).first().waitFor();
+  await page.locator('.dock button', { hasText: 'Alerts' }).click();
+  await page.getByText(/Scheduled patrol & alerts/).first().waitFor();
 });
 
 await step('drag reorder persists and reset restores layout', async () => {
-  await page.locator('.dock button', { hasText: '仓位看板' }).click();
+  await page.locator('.dock button', { hasText: 'Positions' }).click();
   await page.waitForTimeout(500);
   const before = await page.locator('[data-draggable-panel="true"]').evaluateAll((els) =>
     els.map((el) => el.dataset.layoutId),
@@ -155,7 +157,7 @@ await step('drag reorder persists and reset restores layout', async () => {
   if (JSON.stringify(persisted) !== JSON.stringify(after)) {
     throw new Error(`panel order did not persist: ${after} -> ${persisted}`);
   }
-  await page.getByRole('button', { name: /重置布局/ }).click();
+  await page.getByRole('button', { name: /Reset layout/ }).click();
   await page.waitForTimeout(400);
   const reset = await page.locator('[data-draggable-panel="true"]').evaluateAll((els) =>
     els.map((el) => el.dataset.layoutId),
@@ -167,9 +169,9 @@ await step('drag reorder persists and reset restores layout', async () => {
 
 await step('mobile layout stacks vertically without overflow', async () => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.dock button', { hasText: '仓位看板' }).click();
+  await page.locator('.dock button', { hasText: 'Positions' }).click();
   await page.waitForTimeout(800);
-  await page.getByText('已锁定利润').first().waitFor();
+  await page.getByText('Locked profit').first().waitFor();
   await assertNoHorizontalOverflow('mobile dashboard');
   const panelWidths = await page.locator('[data-draggable-panel="true"]').evaluateAll((els) =>
     els.map((el) => Math.round(el.getBoundingClientRect().width)),
@@ -178,7 +180,7 @@ await step('mobile layout stacks vertically without overflow', async () => {
     throw new Error(`mobile panel wider than viewport: ${panelWidths}`);
   }
 });
-await shotPage('screenshot-mobile.png');
+await shotPage('screenshot-en-mobile.png');
 
 await step('collapsed panel state renders and persists', async () => {
   await page.locator('[data-layout-id="positions"] .collapse-button').click();
@@ -190,7 +192,7 @@ await step('collapsed panel state renders and persists', async () => {
   await assertNoHorizontalOverflow('mobile collapsed dashboard');
 });
 await shotPage('screenshot-collapsed.png');
-await page.getByRole('button', { name: /重置布局/ }).click();
+await page.getByRole('button', { name: /Reset layout/ }).click();
 
 await browser.close();
 console.log(errors.length ? `\nConsole/page errors (${errors.length}):\n- ${errors.join('\n- ')}` : '\nNo console/page errors.');

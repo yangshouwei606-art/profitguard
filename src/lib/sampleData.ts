@@ -6,6 +6,7 @@
 // real market history and backtests on it are labelled as sample runs.
 
 import type { Candle, Position, SafetyReport, TokenRef } from './types';
+import { pick } from './i18n.ts';
 
 export const SAMPLE_TOKENS: (TokenRef & { price: number })[] = [
   { symbol: 'BONK', name: 'Bonk', address: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', price: 0.000038 },
@@ -118,10 +119,10 @@ export function sampleSafety(symbol: string, address?: string): SafetyReport {
       score: 18,
       liquidityUsd: 4_200,
       checks: [
-        { label: '流动性深度', status: 'fail', detail: '样例：池内只有约 4,200 美元，卖出会明显砸低价格。' },
-        { label: '增发权限', status: 'fail', detail: '样例：增发权限仍未关闭，供应量可能被增加。' },
-        { label: '持仓集中度', status: 'warn', detail: '样例：前 10 名持有人控制 61%。' },
-        { label: '蜜罐风险', status: 'unknown', detail: '样例：暂无卖出模拟结果。' },
+        { label: pick('Liquidity depth', '流动性深度'), status: 'fail', detail: pick('Sample: only ~$4,200 in the pool — selling would crash the price.', '样例：池内只有约 4,200 美元，卖出会明显砸低价格。') },
+        { label: pick('Mint authority', '增发权限'), status: 'fail', detail: pick('Sample: mint authority still enabled — supply can be inflated.', '样例：增发权限仍未关闭，供应量可能被增加。') },
+        { label: pick('Holder concentration', '持仓集中度'), status: 'warn', detail: pick('Sample: top 10 holders control 61%.', '样例：前 10 名持有人控制 61%。') },
+        { label: pick('Honeypot risk', '蜜罐风险'), status: 'unknown', detail: pick('Sample: no sell simulation available.', '样例：暂无卖出模拟结果。') },
       ],
       verdict: 'block',
       source: 'sample',
@@ -133,10 +134,10 @@ export function sampleSafety(symbol: string, address?: string): SafetyReport {
     score: 82,
     liquidityUsd: 2_400_000,
     checks: [
-      { label: '流动性深度', status: 'pass', detail: '样例：各流动性池合计约 240 万美元。' },
-      { label: '增发权限', status: 'pass', detail: '样例：增发权限已关闭。' },
-      { label: '持仓集中度', status: 'pass', detail: '样例：前 10 名持有人占比低于 25%。' },
-      { label: '蜜罐风险', status: 'pass', detail: '样例：未发现风险标记。' },
+      { label: pick('Liquidity depth', '流动性深度'), status: 'pass', detail: pick('Sample: ~$2.4M across pools.', '样例：各流动性池合计约 240 万美元。') },
+      { label: pick('Mint authority', '增发权限'), status: 'pass', detail: pick('Sample: mint authority disabled.', '样例：增发权限已关闭。') },
+      { label: pick('Holder concentration', '持仓集中度'), status: 'pass', detail: pick('Sample: top 10 holders under 25%.', '样例：前 10 名持有人占比低于 25%。') },
+      { label: pick('Honeypot risk', '蜜罐风险'), status: 'pass', detail: pick('Sample: no risk flags found.', '样例：未发现风险标记。') },
     ],
     verdict: 'ok',
     source: 'sample',

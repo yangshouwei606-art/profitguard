@@ -7,6 +7,7 @@
 //   stopLossPct below entry. Caps are enforced when adding positions.
 
 import type { Position, RuleEvent, RulesConfig } from './types';
+import { pick } from './i18n.ts';
 
 export function pnlPct(pos: Position, price = pos.currentPrice): number {
   return (price / pos.entryPrice - 1) * 100;
@@ -41,14 +42,20 @@ export function evaluateRules(pos: Position, price: number, cfg: RulesConfig): R
     return {
       type: 'stoploss',
       sellFrac: 1,
-      reason: `较入场价下跌 ${Math.abs(pnl).toFixed(1)}%，已跌破 -${cfg.stopLossPct}% 止损线，全部退出。`,
+      reason: pick(
+        `Down ${Math.abs(pnl).toFixed(1)}% from entry, through the ${cfg.stopLossPct}% below-entry stop-loss (protects principal) — exit all.`,
+        `较入场价下跌 ${Math.abs(pnl).toFixed(1)}%，已跌破入场价 ${cfg.stopLossPct}% 止损线（保本金），全部退出。`,
+      ),
     };
   }
   if (multiple >= cfg.tp2Multiple) {
     return {
       type: 'tp2',
       sellFrac: 1,
-      reason: `已达到入场价 ${multiple.toFixed(2)} 倍（目标 ${cfg.tp2Multiple} 倍），卖出剩余仓位并锁定利润。`,
+      reason: pick(
+        `Reached ${multiple.toFixed(2)}x entry (target ${cfg.tp2Multiple}x) — sell the rest and lock in profit.`,
+        `已达到入场价 ${multiple.toFixed(2)} 倍（目标 ${cfg.tp2Multiple} 倍），卖出剩余仓位并锁定利润。`,
+      ),
     };
   }
   // Pullback exit only arms once the position has actually been in profit,
@@ -57,14 +64,20 @@ export function evaluateRules(pos: Position, price: number, cfg: RulesConfig): R
     return {
       type: 'pullback',
       sellFrac: 1,
-      reason: `距最高价已回撤 ${pullback.toFixed(1)}%，超过 ${cfg.pullbackPct}% 回撤线，趁利润蒸发前全部退出。`,
+      reason: pick(
+        `${pullback.toFixed(1)}% pullback from peak, past the ${cfg.pullbackPct}% line (protects profit) — exit all before it evaporates.`,
+        `距最高价已回撤 ${pullback.toFixed(1)}%，超过 ${cfg.pullbackPct}% 回撤线（保利润），趁利润蒸发前全部退出。`,
+      ),
     };
   }
   if (!pos.tp1Done && multiple >= cfg.tp1Multiple) {
     return {
       type: 'tp1',
       sellFrac: cfg.tp1SellFrac,
-      reason: `已达到入场价 ${multiple.toFixed(2)} 倍（目标 ${cfg.tp1Multiple} 倍），卖出 ${Math.round(cfg.tp1SellFrac * 100)}% 并锁定利润。`,
+      reason: pick(
+        `Reached ${multiple.toFixed(2)}x entry (target ${cfg.tp1Multiple}x) — sell ${Math.round(cfg.tp1SellFrac * 100)}% and lock in profit.`,
+        `已达到入场价 ${multiple.toFixed(2)} 倍（目标 ${cfg.tp1Multiple} 倍），卖出 ${Math.round(cfg.tp1SellFrac * 100)}% 并锁定利润。`,
+      ),
     };
   }
   return null;
@@ -90,33 +103,33 @@ export function nextTrigger(pos: Position, cfg: RulesConfig): NextTrigger {
 
   if (!pos.tp1Done) {
     candidates.push({
-      label: `涨到 ${cfg.tp1Multiple} 倍卖出 ${Math.round(cfg.tp1SellFrac * 100)}%`,
+      label: pick(`Sell ${Math.round(cfg.tp1SellFrac * 100)}% at ${cfg.tp1Multiple}x`, `涨到 ${cfg.tp1Multiple} 倍卖出 ${Math.round(cfg.tp1SellFrac * 100)}%`),
       progress: clamp01(multiple / cfg.tp1Multiple),
-      distance: `还差 ${Math.max(0, (cfg.tp1Multiple / multiple - 1) * 100).toFixed(0)}%`,
+      distance: pick(`${Math.max(0, (cfg.tp1Multiple / multiple - 1) * 100).toFixed(0)}% away`, `还差 ${Math.max(0, (cfg.tp1Multiple / multiple - 1) * 100).toFixed(0)}%`),
       level: multiple >= cfg.tp1Multiple * 0.9 ? 'warn' : 'ok',
     });
   } else {
     candidates.push({
-      label: `涨到 ${cfg.tp2Multiple} 倍卖出剩余仓位`,
+      label: pick(`Sell the rest at ${cfg.tp2Multiple}x`, `涨到 ${cfg.tp2Multiple} 倍卖出剩余仓位`),
       progress: clamp01(multiple / cfg.tp2Multiple),
-      distance: `还差 ${Math.max(0, (cfg.tp2Multiple / multiple - 1) * 100).toFixed(0)}%`,
+      distance: pick(`${Math.max(0, (cfg.tp2Multiple / multiple - 1) * 100).toFixed(0)}% away`, `还差 ${Math.max(0, (cfg.tp2Multiple / multiple - 1) * 100).toFixed(0)}%`),
       level: 'ok',
     });
   }
 
   if (pos.peakPrice > pos.entryPrice * 1.2) {
     candidates.push({
-      label: `距最高价回撤 ${cfg.pullbackPct}% 全部退出`,
+      label: pick(`${cfg.pullbackPct}% pullback from peak — exit all (protects profit)`, `距最高价回撤 ${cfg.pullbackPct}% 全部退出（保利润）`),
       progress: clamp01(pullback / cfg.pullbackPct),
-      distance: `还差 ${Math.max(0, cfg.pullbackPct - pullback).toFixed(1)}%`,
+      distance: pick(`${Math.max(0, cfg.pullbackPct - pullback).toFixed(1)}% away`, `还差 ${Math.max(0, cfg.pullbackPct - pullback).toFixed(1)}%`),
       level: pullback >= cfg.pullbackPct * 0.8 ? 'warn' : 'ok',
     });
   }
 
   candidates.push({
-    label: `跌破入场价 ${cfg.stopLossPct}% 止损（保本金）`,
+    label: pick(`${cfg.stopLossPct}% below entry — stop-loss (protects principal)`, `跌破入场价 ${cfg.stopLossPct}% 止损（保本金）`),
     progress: clamp01(Math.max(0, -pnl) / cfg.stopLossPct),
-    distance: `还差 ${Math.max(0, cfg.stopLossPct + pnl).toFixed(1)}%`,
+    distance: pick(`${Math.max(0, cfg.stopLossPct + pnl).toFixed(1)}% away`, `还差 ${Math.max(0, cfg.stopLossPct + pnl).toFixed(1)}%`),
     level: pnl <= -cfg.stopLossPct * 0.8 ? 'warn' : 'ok',
   });
 
