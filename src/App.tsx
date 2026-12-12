@@ -80,8 +80,7 @@ const VIEW_LABELS: Record<View, [string, string]> = {
 };
 
 const DEFAULT_DASHBOARD_ORDER = [
-  'locked',
-  'floating',
+  'summary',
   'risk',
   'positions',
   'worst',
@@ -96,7 +95,10 @@ const DEFAULT_COLLAPSED: CollapsedState = {
 };
 
 function normalizeDashboardOrder(saved: string[]): string[] {
-  const known = saved.filter((id) => DEFAULT_DASHBOARD_ORDER.includes(id));
+  // Migrate pre-summary layouts: the old locked/floating tiles merged into
+  // one principal & gain/loss summary tile.
+  const migrated = saved.map((id) => (id === 'locked' || id === 'floating' ? 'summary' : id));
+  const known = [...new Set(migrated.filter((id) => DEFAULT_DASHBOARD_ORDER.includes(id)))];
   return [...known, ...DEFAULT_DASHBOARD_ORDER.filter((id) => !known.includes(id))];
 }
 
@@ -570,23 +572,43 @@ function Dashboard(p: DashboardProps) {
   const open = p.positions.filter((x) => !x.closed);
   const closed = p.positions.filter((x) => x.closed);
   const alertCount = p.unreadAlerts;
+  // Principal = paper money put in across every position, open or already
+  // exited (sizeUsd is the USD committed at open). Gain/loss = profit
+  // already locked by exits + floating PnL still at risk.
+  const principalTotal = p.positions.reduce((s, x) => s + x.sizeUsd, 0);
+  const totalPnl = p.lockedTotal + p.floatingTotal;
+  const totalPnlPct = principalTotal > 0 ? (totalPnl / principalTotal) * 100 : 0;
 
   const panels: { id: string; node: ReactNode }[] = [
     {
-      id: 'locked',
+      id: 'summary',
       node: (
-        <LayoutPanel id="locked" title={pick('Locked profit', '已锁定利润')} subtitle={pick('已锁定利润', 'Locked profit')} className="glass tile" draggable>
-          <div className={`num ${p.lockedTotal >= 0 ? 'up' : 'dn'}`}>{fmtSignedUsd(p.lockedTotal)}</div>
-          <div className="sub">{pick('Banked by exit rules — it can no longer evaporate', '已由退出规则落袋，不会再蒸发')}</div>
-        </LayoutPanel>
-      ),
-    },
-    {
-      id: 'floating',
-      node: (
-        <LayoutPanel id="floating" title={pick('Floating PnL', '浮盈')} subtitle={pick('浮盈', 'Floating PnL')} className="glass tile" draggable>
-          <div className={`num ${p.floatingTotal >= 0 ? 'up' : 'dn'}`}>{fmtSignedUsd(p.floatingTotal)}</div>
-          <div className="sub">{pick('Not banked yet — under rule guard', '尚未落袋，正在由规则守护')}</div>
+        <LayoutPanel id="summary" title={pick('Principal & gain/loss', '本金与涨跌')} subtitle={pick('本金与涨跌', 'Principal · Gain/loss')} className="glass tile wide" draggable>
+          <div className="summary-grid">
+            <div className="summary-stat">
+              <div className="summary-label">{pick('Principal', '本金')}</div>
+              <div className="num">{fmtUsd(principalTotal)}</div>
+              <div className="sub">{pick('Paper money put in (open + exited)', '已投入的模拟本金（持仓 + 已退出）')}</div>
+            </div>
+            <div className="summary-stat">
+              <div className="summary-label">{pick('Gain/loss', '涨跌金额')}</div>
+              <div className={`num ${totalPnl >= 0 ? 'up' : 'dn'}`}>
+                {fmtSignedUsd(totalPnl)}{' '}
+                <span className="summary-pct">{fmtPct(totalPnlPct)}</span>
+              </div>
+              <div className="sub">{pick('Locked + floating, vs principal', '已锁定 + 浮盈，相对本金')}</div>
+            </div>
+            <div className="summary-stat">
+              <div className="summary-label">{pick('Locked profit', '已锁定利润')}</div>
+              <div className={`num ${p.lockedTotal >= 0 ? 'up' : 'dn'}`}>{fmtSignedUsd(p.lockedTotal)}</div>
+              <div className="sub">{pick('Banked by exit rules — it can no longer evaporate', '已由退出规则落袋，不会再蒸发')}</div>
+            </div>
+            <div className="summary-stat">
+              <div className="summary-label">{pick('Floating PnL', '浮盈')}</div>
+              <div className={`num ${p.floatingTotal >= 0 ? 'up' : 'dn'}`}>{fmtSignedUsd(p.floatingTotal)}</div>
+              <div className="sub">{pick('Not banked yet — under rule guard', '尚未落袋，正在由规则守护')}</div>
+            </div>
+          </div>
         </LayoutPanel>
       ),
     },
@@ -627,7 +649,7 @@ function Dashboard(p: DashboardProps) {
                       <span className="tk">{pos.symbol}</span>{' '}
                       <span className={`badge ${pos.source}`}>{modeLabel(pos.source)}</span>
                       <div className="sub">
-                        {pick('Value', '市值')} {fmtUsd(positionValueUsd(pos))} · {pick('peak', '最高价')} {fmtPrice(pos.peakPrice)}
+                        {pick('Principal', '本金')} {fmtUsd(pos.sizeUsd)} · {pick('Value', '市值')} {fmtUsd(positionValueUsd(pos))} · {pick('peak', '最高价')} {fmtPrice(pos.peakPrice)}
                         {pullbackFromPeakPct(pos) > 1 ? pick(` · -${pullbackFromPeakPct(pos).toFixed(1)}% from peak`, ` · 距最高价 -${pullbackFromPeakPct(pos).toFixed(1)}%`) : ''}
                         {pos.lockedUsd !== 0 ? pick(` · locked ${fmtSignedUsd(pos.lockedUsd)}`, ` · 已锁定 ${fmtSignedUsd(pos.lockedUsd)}`) : ''}
                       </div>

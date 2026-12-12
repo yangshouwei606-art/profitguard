@@ -60,6 +60,8 @@ const assertNoHorizontalOverflow = async (label) => {
 };
 
 await step('dashboard renders positions + tiles', async () => {
+  await page.getByText('Principal & gain/loss').first().waitFor();
+  await page.getByText('Gain/loss', { exact: true }).waitFor();
   await page.getByText('Locked profit').first().waitFor();
   await page.getByText('BONK', { exact: false }).first().waitFor();
   await page.getByText('Risk rings').waitFor();
@@ -133,8 +135,8 @@ await step('drag reorder persists and reset restores layout', async () => {
   const before = await page.locator('[data-draggable-panel="true"]').evaluateAll((els) =>
     els.map((el) => el.dataset.layoutId),
   );
-  const handle = page.locator('[data-layout-id="floating"] .drag-handle');
-  const target = page.locator('[data-layout-id="locked"]');
+  const handle = page.locator('[data-layout-id="risk"] .drag-handle');
+  const target = page.locator('[data-layout-id="summary"]');
   const handleBox = await handle.boundingBox();
   const targetBox = await target.boundingBox();
   if (!handleBox || !targetBox) throw new Error('drag handle or target not visible');
@@ -193,6 +195,16 @@ await step('collapsed panel state renders and persists', async () => {
 });
 await shotPage('screenshot-collapsed.png');
 await page.getByRole('button', { name: /Reset layout/ }).click();
+
+await step('chinese dashboard renders principal & gain/loss', async () => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole('button', { name: 'Switch to Chinese' }).click();
+  await page.waitForTimeout(600);
+  await page.getByText('本金与涨跌').first().waitFor();
+  await page.getByText('涨跌金额', { exact: true }).waitFor();
+  await assertNoHorizontalOverflow('chinese dashboard');
+});
+await shotPage('screenshot-dashboard.png');
 
 await browser.close();
 console.log(errors.length ? `\nConsole/page errors (${errors.length}):\n- ${errors.join('\n- ')}` : '\nNo console/page errors.');
