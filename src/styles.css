@@ -54,7 +54,7 @@ body {
 .mut { color: var(--muted); }
 
 .shell {
-  width: min(1600px, 100%);
+  width: min(1760px, 100%);
   max-width: 100%;
   margin: 0 auto;
   padding: 24px 20px 128px;
@@ -249,7 +249,7 @@ body.panel-dragging { cursor: grabbing; user-select: none; }
 .summary-pct { font-size: 16px; font-weight: 650; }
 
 /* Risk numbers panel (plain numbers + bars, replaces activity rings) */
-.risknums { display: flex; flex-direction: column; gap: 14px; }
+.risknums { display: flex; flex-direction: column; gap: 10px; }
 .risknum-head {
   display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
 }
@@ -406,16 +406,19 @@ footer a { color: var(--blue); text-decoration: none; }
 /* Desktop: use the wide screen — 12-column grid, panels fill the width.
    Spans pair up to 12 per row in the default order (summary 7 + risk 5,
    positions 8 + worst 4, log 7 + exit-rules 5, add-position 12);
-   dense flow backfills gaps after drag-reordering. Tiles stretch to row
-   height so short panels leave no empty block under them. */
+   dense flow backfills gaps after drag-reordering. Tiles keep their
+   natural height (no stretch) so short panels show no dead space. */
 @media (min-width: 1024px) {
   .shell { padding: 28px 32px 128px; }
   .tiles {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     grid-auto-flow: dense;
-    align-items: stretch;
+    align-items: start;
     gap: 18px;
   }
+  /* Masonry row spans are set from JS (Dashboard effect): 4px rows, the
+     18px visual gap is baked into each tile's span. */
+  .tiles.masonry { grid-auto-rows: 4px; row-gap: 0; }
   .tile { grid-column: span 5; padding: 22px; }
   .tile.wide { grid-column: span 7; }
   .tile.full { grid-column: span 12; }
@@ -435,9 +438,10 @@ footer a { color: var(--blue); text-decoration: none; }
 
 @media (min-width: 1280px) {
   /* Summary stats in one row of four instead of a spread-out 2x2. */
-  .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .summary-stat .num { font-size: 30px; }
-  .risknum-value { font-size: 27px; }
+  .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 20px; padding: 10px 0 6px; }
+  .summary-stat .num { font-size: 34px; }
+  .summary-label { font-size: 13.5px; }
+  .risknum-value { font-size: 24px; }
   .logo { font-size: 26px; }
 }
 

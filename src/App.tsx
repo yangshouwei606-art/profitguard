@@ -616,6 +616,40 @@ interface DashboardProps {
 }
 
 function Dashboard(p: DashboardProps) {
+  // Desktop masonry: give each tile a row span matching its real height so
+  // short panels leave no empty block under them (grid rows otherwise size
+  // to the tallest tile in the row).
+  const tilesRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const grid = tilesRef.current;
+    if (!grid) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const ROW = 4;
+    const GAP = 18;
+    const layout = () => {
+      const tiles = Array.from(grid.children) as HTMLElement[];
+      if (!mq.matches) {
+        grid.classList.remove('masonry');
+        tiles.forEach((t) => t.style.removeProperty('grid-row-end'));
+        return;
+      }
+      grid.classList.add('masonry');
+      tiles.forEach((t) => {
+        t.style.removeProperty('grid-row-end');
+        const h = t.getBoundingClientRect().height;
+        const span = Math.max(1, Math.ceil((h + GAP) / ROW));
+        t.style.gridRowEnd = `span ${span}`;
+      });
+    };
+    layout();
+    const ro = new ResizeObserver(() => layout());
+    Array.from(grid.children).forEach((t) => ro.observe(t));
+    mq.addEventListener('change', layout);
+    return () => {
+      ro.disconnect();
+      mq.removeEventListener('change', layout);
+    };
+  });
   const open = p.positions.filter((x) => !x.closed);
   const closed = p.positions.filter((x) => x.closed);
   const alertCount = p.unreadAlerts;
@@ -832,7 +866,7 @@ function Dashboard(p: DashboardProps) {
           {pick('Reset layout', '重置布局')}
         </button>
       </div>
-      <section className="tiles" aria-label={pick('Draggable positions dashboard', '可拖动排序的仓位看板')}>
+      <section ref={tilesRef} className="tiles" aria-label={pick('Draggable positions dashboard', '可拖动排序的仓位看板')}>
         {orderedPanels.map((panel) => (
           <Fragment key={panel.id}>{panel.node}</Fragment>
         ))}
