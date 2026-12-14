@@ -101,7 +101,7 @@ verified end-to-end on 2026-12-12:
 - **Search** (`/search`) — finding tokens to add or safety-check, with the
   onchain pool search below tried first.
 - **Historical daily prices** (`/coins/{id}/market_chart`) — 180-day backtest
-  series (e.g. WIF: rules +22.0% vs buy-and-hold -30.4% on real data).
+  series (e.g. WIF: rules +20.1% vs buy-and-hold -32.8% on real data).
 - **Contract lookup** (`/coins/solana/contract/{address}`) — resolving a
   Solana mint to its CoinGecko coin id.
 - **Onchain pool search** (`/onchain/search/pools?network=solana`) — real

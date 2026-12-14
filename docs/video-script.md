@@ -1,7 +1,7 @@
 # ProfitGuard 演示视频稿（≤3 分钟）
 
 状态：中文版待用户确认（2026-12-12 拟）；确认后录英文配音 + 英文字幕版提交。
-数字出处：BUILD_NOTES.md / README.md 已验证项（WIF 180 天真实数据回测：规则 +22.0% vs 死拿 -30.4%）。
+数字出处：BUILD_NOTES.md / README.md 已验证项（WIF 180 天真实数据回测：规则 +20.1% vs 死拿 -32.8%）。
 安全拦截例子（流动性约三千多美元、前十持有人占 67%）来自 2026-12-12 凌晨实时验证汇报，录制前需在演示环境复现一次再用；复现不了就换当时真实拦截的币，不编数字。
 
 ## 分镜与台词
@@ -18,8 +18,8 @@ EN: The rules are simple: sell half at 2x, exit at 4x, exit everything on a 20% 
 
 ### 1:05–1:45 回测（真实数据）
 画面：回测器，WIF 180 天，权益曲线两条线分叉，手续费/滑点假设同屏。
-中文：这不是拍脑袋。用 CoinGecko 的真实历史数据回测 WIF 180 天：按规则走是正 22%，死拿是负 30.4%。手续费和滑点假设就写在结果旁边，不藏。
-EN: This isn't guesswork. Backtested on real CoinGecko history — WIF, 180 days: the rules return plus 22 percent, buy-and-hold loses 30.4 percent. Fee and slippage assumptions sit right next to the result.
+中文：这不是拍脑袋。用 CoinGecko 的真实历史数据回测 WIF 180 天：按规则走是正 20.1%，死拿是负 32.8%。手续费和滑点假设就写在结果旁边，不藏。
+EN: This isn't guesswork. Backtested on real CoinGecko history — WIF, 180 days: the rules return plus 20.1 percent, buy-and-hold loses 32.8 percent. Fee and slippage assumptions sit right next to the result.
 
 ### 1:45–2:20 安全检查 + 决策日志
 画面：添加一个低流动性币被 BLOCK 拦截；切决策日志，拦截记录在列。
